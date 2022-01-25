@@ -1,2 +1,8 @@
 Compile using:
 gcc list.c main.c -o linked_list
+
+Answer to questions:
+Lab0.5:
+    1. The the corresponding macro to the syscall number 9 is SYS_WRITE
+    2. Stdout
+    3. "You got it, use your debugging skills during the labs!\n" using: "x/s *((char**) f->esp+9)"
