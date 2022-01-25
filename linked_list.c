@@ -7,7 +7,7 @@ int main(int argc, char ** argv){
     struct list_item root;
     root.value = -1;
     root.next = NULL;
-
+    
     for(int i = 0; i < 10; i++){
         append(&root, i);
     }
@@ -32,6 +32,7 @@ void append(struct list_item *first, int x){
     }
     node->next = malloc(sizeof(struct list_item));
     node->next->value = x;
+    node->next->next = NULL;
 }
 
 void prepend(struct list_item *first, int x){
