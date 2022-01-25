@@ -6,3 +6,9 @@ Lab0.5:
     1. The the corresponding macro to the syscall number 9 is SYS_WRITE
     2. Stdout
     3. "You got it, use your debugging skills during the labs!\n" using: "x/s *((char**) f->esp+9)"
+    
+Lab1.3:
+    0.a) The idea is that all the system critical actions by programs are handled in a safe way. Programs don't have direct access to the kernel mode but instead use system calls.
+    0.b) System calls are subject to change and require complicated assembly code to be integrated as well as knowledge about low-level binary interface.
+    1.a) You do, by reading esp as an int *.
+    1.b) here: x/3w (int *)(f->esp+4). They are saved in the stack and esp points to it. The first value in the stack is the syscall number so we ignore it.
