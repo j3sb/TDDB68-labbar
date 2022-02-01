@@ -95,6 +95,8 @@ struct thread
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
+   //  int file_descriptors[128];
+   //  struct file from_descriptor[128];
 #endif
 
     /* Owned by thread.c. */

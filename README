@@ -1,6 +1,8 @@
 Compile using:
 gcc list.c main.c -o linked_list
 
+compile tests: cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- rm lab1t run halt && pintos -v --qemu -p ../../examples/lab1test2 -a lab1t -- -q && pintos -v --qemu -- run lab1t
+
 Answer to questions:
 Lab0.5:
     1. The the corresponding macro to the syscall number 9 is SYS_WRITE
