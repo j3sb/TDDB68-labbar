@@ -23,3 +23,8 @@ Lab1.3:
     3.d) 2 methods: verify the validity of the pointer and then dereference it or check that the pointer points below PHYS_BASE and then dereference it.
     4) unsafe calls to filesys could lead to data corruption and system critical errors.
     5) The file identifier can be any number that isin't 0 or 1 because those are for stdin and stdout. To generate this file identifier, we just need to find the first available integer after 1.
+    
+Lab2:
+    1. busy waiting is when you repeatedly check a statement to see if it is true and can continue the programs. you should avoid it because other processes are not running in the meanwhile.
+    2. Yield is like sleep but for an unspecified amount of time. They both put thread "to sleep" and the processor will run another process in the meanwhile.
+    3. Semaphores can be shared between more than one thread where as locks cannot. Locks uses acquire and release while semaphores uses wait and signal. Deadlock is when multiple processes wait for eachother to release their locks in order continue locking, even though this will not happen without intervention. 

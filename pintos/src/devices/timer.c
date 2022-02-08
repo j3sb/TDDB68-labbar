@@ -3,10 +3,12 @@
 #include <inttypes.h>
 #include <round.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "threads/interrupt.h"
 #include "threads/io.h"
 #include "threads/synch.h"
 #include "threads/thread.h"
+#include "lib/kernel/list.h"
   
 /* See [8254] for hardware details of the 8254 timer chip. */
 
@@ -29,6 +31,13 @@ static bool too_many_loops (unsigned loops);
 static void busy_wait (int64_t loops);
 static void real_time_sleep (int64_t num, int32_t denom);
 
+struct timer_elem{
+  struct thread *thread;
+  int64_t ticks;
+  struct list_elem elem;
+};
+
+struct list thread_list;
 /* Sets up the 8254 Programmable Interval Timer (PIT) to
    interrupt PIT_FREQ times per second, and registers the
    corresponding interrupt. */
@@ -44,6 +53,10 @@ timer_init (void)
   outb (0x40, count >> 8);
 
   intr_register_ext (0x20, timer_interrupt, "8254 Timer");
+
+
+  list_init(&thread_list);
+
 }
 
 /* Calibrates loops_per_tick, used to implement brief delays. */
@@ -96,11 +109,35 @@ timer_elapsed (int64_t then)
 void
 timer_sleep (int64_t ticks) 
 {
+
+  if(ticks <= 0){
+    return;
+  }
+
   int64_t start = timer_ticks ();
 
   ASSERT (intr_get_level () == INTR_ON);
-  while (timer_elapsed (start) < ticks) 
-    thread_yield ();
+
+  struct thread *current_thread = thread_current();
+
+  struct timer_elem *this_thread = (struct timer_elem *) malloc(sizeof(struct timer_elem));
+  this_thread->thread = current_thread;
+  // time in ticks when it is going to be unsleepeding
+  this_thread->ticks = ticks + start;
+
+  list_push_back(&thread_list, &(this_thread->elem));
+
+  enum intr_level old_level = intr_disable ();
+  //printf("sleeping for %d\n", this_thread->ticks);
+  thread_block();
+  //printf("adflkjadfölkjadölfkjadsflökjadfölkajdsfölkajdfölkjasdfölkadjfölk");
+  intr_set_level (old_level);
+
+  free(this_thread);
+  
+
+//   while (timer_elapsed (start) < ticks) 
+//     thread_yield ();
 }
 
 /* Suspends execution for approximately MS milliseconds. */
@@ -135,8 +172,30 @@ timer_print_stats (void)
 static void
 timer_interrupt (struct intr_frame *args UNUSED)
 {
+
   ticks++;
   thread_tick ();
+
+  int64_t current_ticks = timer_ticks ();
+  
+  //printf("t: %d\n", current_ticks);
+
+  struct list_elem *node = list_begin(&thread_list);
+  struct list_elem *end = list_end(&thread_list);
+  
+  struct timer_elem *timer = list_entry (node, struct timer_elem, elem);
+  
+  while(node != end){
+      timer = list_entry (node, struct timer_elem, elem);
+
+      if(timer->ticks <= current_ticks){
+        thread_unblock(timer->thread);
+        list_remove(node);
+        // free(timer);
+      }
+
+      node = list_next(&timer->elem);
+  }
 }
 
 /* Returns true if LOOPS iterations waits for more than one timer
