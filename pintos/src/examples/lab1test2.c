@@ -123,7 +123,7 @@ int main(void)
   }
 
   printf("\nDone!\n");
-  printf("Closing files");
+  printf("Closing files\n");
 
   for (i = 0; i < FD_TEST_COUNT; ++i)
   {
@@ -203,6 +203,10 @@ int main(void)
 
   TITLE("The test suite should now exit. Since SYS_WAIT is not implemented yet, the program should hang. ");
   TITLE("If it does, it means that all tests were successful.\n");
+
+  // so that it stops
+  halt ();
+
   exit(0);
 
   ERROR("ERR: Thread did not exit.\n");
