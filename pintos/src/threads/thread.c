@@ -93,6 +93,14 @@ thread_init (void)
   init_thread (initial_thread, "main", PRI_DEFAULT);
   initial_thread->status = THREAD_RUNNING;
   initial_thread->tid = allocate_tid ();
+
+  #ifdef USERPROG
+  printf("init semaphore in thread init\n");
+  sema_init (&initial_thread->child_starting, 1);
+  list_init(&initial_thread->childs);
+  // init list of files
+  list_init (&initial_thread->opened_file_list);
+  #endif
 }
 
 /* Starts preemptive thread scheduling by enabling interrupts.
@@ -178,9 +186,32 @@ thread_create (const char *name, int priority,
   init_thread (t, name, priority);
   tid = t->tid = allocate_tid ();
 
-  // init list of files
   #ifdef USERPROG
+  // init list of files
   list_init (&t->opened_file_list);
+  // init list of childs-parent relations
+  list_init(&t->childs);
+  // init semaphores
+  sema_init (&t->child_starting, 1);
+
+
+  struct thread *current = thread_current();
+  
+  struct parent_child *this_new_child = (struct child *) malloc(sizeof(struct parent_child));
+  this_new_child->exit_status = NULL;
+  this_new_child->alive_count = 2;
+  sema_init (&this_new_child->child_exiting, 1);
+
+  // add relation to parent
+  list_push_back(&current->childs, &this_new_child->elem);
+
+  t->parent = current;
+  t->parent_relation = this_new_child;
+
+  // printf("afdlkj\n");
+  // block parent
+  // thread_block();
+  // printf("bblblbl\n");
   #endif
 
   /* Stack frame for kernel_thread(). */
@@ -199,6 +230,10 @@ thread_create (const char *name, int priority,
 
   /* Add to run queue. */
   thread_unblock (t);
+
+  // #ifdef USERPROG
+  // thread_unblock(current);
+  // #endif
 
   return tid;
 }

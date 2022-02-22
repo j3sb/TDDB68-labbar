@@ -5,6 +5,10 @@
 #include <list.h>
 #include <stdint.h>
 
+#ifdef USERPROG
+#include "threads/synch.h"
+#endif
+
 /* States in a thread's life cycle. */
 enum thread_status
   {
@@ -96,11 +100,29 @@ struct thread
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
     struct list opened_file_list;
+
+    struct semaphore child_starting;
+    
+    // the parent o.O
+    struct thread * parent;
+    // used by the children (this thread)
+    struct parent_child *parent_relation;
+    // used by this thread (the parent), list of stuct parent_child
+    struct list childs;
 #endif
 
     /* Owned by thread.c. */
     unsigned magic;                     /* Detects stack overflow. */
   };
+
+#ifdef USERPROG
+struct parent_child {
+   int exit_status;
+   int alive_count;
+   struct list_elem elem;
+   struct semaphore child_exiting;
+};
+#endif
 
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.

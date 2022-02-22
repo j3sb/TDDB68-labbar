@@ -15,9 +15,11 @@ main (int argc, char *argv[])
   int pid=-1;
   for(int i=0;i<5;i++)
 	{
-	pid=exec("printf");
-  	printf("Child %d process ID: %d\n",i,pid);
+		pid=exec("printf");
+		printf("Child %d process ID: %d\n",i,pid);
 	}
+
+	printf("test conculded\n");
 
   return EXIT_SUCCESS;
 }

@@ -2,6 +2,7 @@
     "files.associations": {
         "thread.h": "c",
         "file.h": "c",
-        "stdio.h": "c"
+        "stdio.h": "c",
+        "cstdlib": "c"
     }
 }

@@ -111,8 +111,26 @@ syscall_handler(struct intr_frame *f UNUSED)
       break;
     }
 
+    case SYS_EXEC:
+    {
+      char* cmd_line = * (char **) (f->esp+4);
+
+
+      tid_t tid = process_execute(cmd_line);
+
+      f->eax = tid;
+      break;
+    }
+
     case SYS_EXIT:
     {
+      int exit_status = * (int *) (f->esp + 4);
+
+      struct thread *cur = thread_current();
+
+      printf("exiting %d with status %d\n", cur->tid, exit_status);
+
+      cur->parent_relation->exit_status = exit_status;
 
       thread_exit();
       break;

@@ -17,9 +17,16 @@
 #include "threads/palloc.h"
 #include "threads/thread.h"
 #include "threads/vaddr.h"
+#include <stdlib.h>
 
 static thread_func start_process NO_RETURN;
 static bool load (const char *cmdline, void (**eip) (void), void **esp);
+
+struct process_starter {
+  char* fn_name;
+  struct thread *parent;
+  bool success;
+};
 
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -38,19 +45,37 @@ process_execute (const char *file_name)
     return TID_ERROR;
   strlcpy (fn_copy, file_name, PGSIZE);
 
+  struct process_starter *start = (struct process_starter*) malloc(sizeof(struct process_starter));
+  start->fn_name = fn_copy;
+  start->parent = thread_current();
+
+  sema_down(&start->parent->child_starting);
+
   /* Create a new thread to execute FILE_NAME. */
-  tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
+  tid = thread_create (file_name, PRI_DEFAULT, start_process, start);
   if (tid == TID_ERROR)
     palloc_free_page (fn_copy); 
+
+  sema_down(&start->parent->child_starting);
+  sema_up(&start->parent->child_starting);
+
+  if(!start->success){
+    free(start);
+    return -1;
+  }
+    
+  free(start);
   return tid;
 }
 
 /* A thread function that loads a user process and starts it
    running. */
 static void
-start_process (void *file_name_)
+start_process (void *start)
 {
-  char *file_name = file_name_;
+  struct process_starter *starter = start;
+
+  char *file_name = starter->fn_name;
   struct intr_frame if_;
   bool success;
 
@@ -61,10 +86,19 @@ start_process (void *file_name_)
   if_.eflags = FLAG_IF | FLAG_MBS;
   success = load (file_name, &if_.eip, &if_.esp);
 
+  starter->success = success;
+
   /* If load failed, quit. */
   palloc_free_page (file_name);
-  if (!success) 
+  if (!success){ 
+    sema_up(&starter->parent->child_starting);
+    thread_current()->parent_relation->exit_status = -1;
     thread_exit ();
+  }
+
+  sema_up(&starter->parent->child_starting);
+
+
 
   /* Start the user process by simulating a return from an
      interrupt, implemented by intr_exit (in
@@ -99,6 +133,38 @@ process_exit (void)
 {
   struct thread *cur = thread_current ();
   uint32_t *pd;
+
+  // decrement alive counter
+  sema_down(&cur->parent_relation->child_exiting);
+  cur->parent_relation->alive_count--;
+  sema_up(&cur->parent_relation->child_exiting);
+
+  // free most of the stuff
+  while(!list_empty(&cur->opened_file_list)){
+    free(list_pop_front(&cur->opened_file_list));
+  }
+
+  if(cur->parent_relation->alive_count == 0){
+    // free child stuff in parent
+    list_remove(&cur->parent_relation->elem);
+    free(cur->parent_relation);
+  }
+
+  // remove child stuff in parent
+  struct list *file_list = &cur->childs;
+  struct list_elem *node = list_begin(file_list);
+  struct list_elem *end = list_end(file_list);
+  
+  struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
+  while(node != end){
+    node = node->next;
+    child_relation = list_entry (node, struct parent_child, elem);
+
+    if(child_relation->alive_count == 0){
+      list_remove(node);
+      free(child_relation);
+    }
+  }
 
   /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */
