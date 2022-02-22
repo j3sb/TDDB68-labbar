@@ -35,9 +35,3 @@ Lab3:
     1. To track the childrens we will have a linked list of pointers to their threads and a pointer to the parent's thread if any and a parent_child stucture.
     2. exit status and alive counter and a semaphore for exiting childs.
     3. Locks and semaphores.
-
-    functions to change:
-        thread_exit(), process_exit()
-        process_execute(), start_process
-        exit syscall, exec syscall,
-        init_thread, thread_create()
