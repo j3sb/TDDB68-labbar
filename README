@@ -2,8 +2,9 @@ Compile using:
 gcc list.c main.c -o linked_list
 
 compile tests: 
-    1. cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- -q rm lab3test1 && pintos -v --qemu -p ../../examples/lab3test1 -a lab3test1 -- -q && pintos -v --qemu -- run lab3test1
-    2. cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- -q rm lab3test2 && pintos -v --qemu -p ../../examples/lab3test2 -a lab3test2 -- -q && pintos -v --qemu -- run lab3test2
+    1. cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- -q rm lab4test1 && pintos -v --qemu -p ../../examples/lab4test1 -a lab4test1 -- -q && pintos -v --qemu -- run 'lab4test1 arg1 arg2 arg3'
+    2. cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- run '/bin/ls -l foo bar'
+    3. cd ../../examples && make && cd ../userprog/build && make && pintos -v --qemu -- run 'binary -s 17'
 
 Answer to questions:
 Lab0.5:

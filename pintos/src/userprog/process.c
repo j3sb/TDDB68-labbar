@@ -35,6 +35,8 @@ struct process_starter {
 tid_t
 process_execute (const char *file_name) 
 {
+  printf("file_name: %s\n", file_name);
+
   char *fn_copy;
   tid_t tid;
 
@@ -263,7 +265,7 @@ struct Elf32_Phdr
 #define PF_W 2          /* Writable. */
 #define PF_R 4          /* Readable. */
 
-static bool setup_stack (void **esp);
+static bool setup_stack (void **esp, char* cmd_line);
 static bool validate_segment (const struct Elf32_Phdr *, struct file *);
 static bool load_segment (struct file *file, off_t ofs, uint8_t *upage, uint32_t uoffset,
                           uint32_t read_bytes, uint32_t zero_bytes,
@@ -290,14 +292,14 @@ load (const char *file_name, void (**eip) (void), void **esp)
   process_activate ();
 
   /* Set up stack. */
-  if (!setup_stack (esp)){
+  if (!setup_stack (esp, file_name)){
     goto done;
   }
 
    /* Uncomment the following line to print some debug
      information. This will be useful when you debug the program
      stack.*/
-/*#define STACK_DEBUG*/
+#define STACK_DEBUG
 
 #ifdef STACK_DEBUG
   printf("*esp is %p\nstack contents:\n", *esp);
@@ -549,10 +551,15 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage, uint32_t page_offset
   return true;
 }
 
+struct string_elem{
+  char *string;
+  struct list_elem elem;
+};
+
 /* Create a minimal stack by mapping a zeroed page at the top of
    user virtual memory. */
 static bool
-setup_stack (void **esp) 
+setup_stack (void **esp, char* cmd_line) 
 {
   uint8_t *kpage;
   bool success = false;
@@ -561,10 +568,74 @@ setup_stack (void **esp)
   if (kpage != NULL) 
     {
       success = install_page (((uint8_t *) PHYS_BASE) - PGSIZE, kpage, true);
-      if (success)
-        *esp = PHYS_BASE - 12;
-      else
+      if (success){
+
+        *esp = PHYS_BASE;
+        printf("cmd_line in setup_stack %s, physbase: %p\n", cmd_line, *esp);
+
+        int argc = 1;
+
+        char *token;
+        char *save_ptr;
+        struct list arguments;
+        list_init(&arguments);
+        for (token = strtok_r (cmd_line, " ", &save_ptr); token != NULL; token = strtok_r (NULL, " ", &save_ptr)) {
+          printf("token: %s\n", token);
+          struct string_elem *str = (struct string_elem *) malloc(sizeof(struct string_elem));
+          str->string = token;
+          list_push_back(&arguments, &str->elem);
+        }
+
+        // is inverted
+        char **argv[32];
+        argv[0] = NULL;
+
+        printf("inserting tokens\n");
+        
+        struct list_elem *node = list_begin(&arguments);
+        struct list_elem *end = list_end(&arguments);
+        
+        struct string_elem *argument = list_entry (node, struct string_elem, elem);
+        while(!list_empty(&arguments)){
+          node = list_pop_back(&arguments);
+          argument = list_entry (node, struct string_elem, elem);
+          *esp -= strlen(argument->string) + 1;
+          argv[argc] = *esp;
+          argc++;
+          printf("inserting %s at %p\n", argument->string, *esp);
+          memcpy(*esp, argument->string, strlen(argument->string));
+        }
+
+        while((int) *esp % 4 != 0){
+          printf("word aligning, esp: %p \n", *esp);
+          *esp-= sizeof(void);
+          printf("111111 word aligning, esp: %p \n", *esp);
+          **(uint8_t**) esp = 0;
+        }
+
+        for(int i = 0; i < argc; i++){
+          *esp -= sizeof(char *);
+          **(char ***) esp = argv[i];
+        }
+
+        *esp -= sizeof(char *);
+        **(char ***) esp = *esp + sizeof(char *);
+
+        // compensate for the manually added NULL
+        argc -= 1;
+
+        *esp -= sizeof(int);
+        **(int **) esp = argc;
+
+        *esp -= sizeof(void (*)());
+
+
+        printf("finished with esp: %p\n", *esp);
+
+
+      }else{
         palloc_free_page (kpage);
+      }
     }
   return success;
 }

@@ -85,6 +85,7 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_READ:
     {
+      printf("reading\n");
       int fd = * (int *) (f->esp + 4);
       void *buffer = * (void **) (f->esp + 8);
       unsigned size = * (unsigned *) (f->esp+12);
@@ -113,7 +114,10 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_EXEC:
     {
+      printf("pre command line\n");
       char* cmd_line = * (char **) (f->esp+4);
+
+      printf("cmdline: %s\n", cmd_line);
 
 
       tid_t tid = process_execute(cmd_line);
