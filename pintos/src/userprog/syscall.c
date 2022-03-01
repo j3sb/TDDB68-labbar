@@ -85,7 +85,6 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_READ:
     {
-      printf("reading\n");
       int fd = * (int *) (f->esp + 4);
       void *buffer = * (void **) (f->esp + 8);
       unsigned size = * (unsigned *) (f->esp+12);
@@ -114,10 +113,8 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_EXEC:
     {
-      printf("pre command line\n");
       char* cmd_line = * (char **) (f->esp+4);
-
-      printf("cmdline: %s\n", cmd_line);
+      // printf("executing %s", cmd_line);
 
 
       tid_t tid = process_execute(cmd_line);
@@ -128,15 +125,28 @@ syscall_handler(struct intr_frame *f UNUSED)
 
     case SYS_EXIT:
     {
+      // printf("exiting\n");
       int exit_status = * (int *) (f->esp + 4);
 
       struct thread *cur = thread_current();
 
-      printf("exiting %d with status %d\n", cur->tid, exit_status);
-
       cur->parent_relation->exit_status = exit_status;
 
+      if(cur->parent->waiting_tid == cur->tid){
+        sema_up(&cur->parent->parent_waiting);
+      }
+
+      printf("%s: exit(%d)\n", cur->name, exit_status);
+
       thread_exit();
+      break;
+    }
+
+    case SYS_WAIT:
+    {
+      tid_t pid = * (tid_t *) (f->esp + 4);
+
+      f->eax = process_wait(pid);
       break;
     }
 

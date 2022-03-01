@@ -102,6 +102,8 @@ struct thread
     struct list opened_file_list;
 
     struct semaphore child_starting;
+    tid_t waiting_tid;
+    struct semaphore parent_waiting; // the child is stuck in school D:
     
     // the parent o.O
     struct thread * parent;
@@ -119,6 +121,7 @@ struct thread
 struct parent_child {
    int exit_status;
    int alive_count;
+   tid_t child_tid;
    struct list_elem elem;
    struct semaphore child_exiting;
 };

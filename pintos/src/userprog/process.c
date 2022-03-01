@@ -35,8 +35,6 @@ struct process_starter {
 tid_t
 process_execute (const char *file_name) 
 {
-  printf("file_name: %s\n", file_name);
-
   char *fn_copy;
   tid_t tid;
 
@@ -47,6 +45,15 @@ process_execute (const char *file_name)
     return TID_ERROR;
   strlcpy (fn_copy, file_name, PGSIZE);
 
+  int exec_name_length = 1;
+  for(char *c = fn_copy; *c && *c != ' '; ++c){
+    exec_name_length++;
+  }
+
+  char *exec_name = malloc(exec_name_length);
+  // printf("copying name, fn_name: %s", fn_copy);
+  strlcpy(exec_name, fn_copy, exec_name_length);
+  // printf(" - done, exec_name: %s\n", exec_name);
   struct process_starter *start = (struct process_starter*) malloc(sizeof(struct process_starter));
   start->fn_name = fn_copy;
   start->parent = thread_current();
@@ -54,7 +61,7 @@ process_execute (const char *file_name)
   sema_down(&start->parent->child_starting);
 
   /* Create a new thread to execute FILE_NAME. */
-  tid = thread_create (file_name, PRI_DEFAULT, start_process, start);
+  tid = thread_create (exec_name, PRI_DEFAULT, start_process, start);
   if (tid == TID_ERROR)
     palloc_free_page (fn_copy); 
 
@@ -122,11 +129,34 @@ start_process (void *start)
    This function will be implemented in problem 2-2.  For now, it
    does nothing. */
 int
-process_wait (tid_t child_tid UNUSED) 
+process_wait (tid_t child_tid) 
 {
-  // not implemented yet
-  while(true){}
-  return -1;
+  struct thread* cur = thread_current();
+
+  cur->waiting_tid = child_tid;
+
+  struct parent_child *that_child;
+
+  struct list *child_list = &cur->childs;
+  struct list_elem *node = list_begin(child_list);
+  struct list_elem *end = list_end(child_list);
+  
+  struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
+  while(node != end){
+    node = node->next;
+    child_relation = list_entry (node, struct parent_child, elem);
+
+    if(child_relation->child_tid == child_tid){
+      that_child = child_relation;
+    }
+  }
+
+  if(that_child->alive_count != 1){
+    sema_down(&cur->parent_waiting);
+  }
+
+  cur->tid = NULL;
+  return that_child->exit_status;
 }
 
 /* Free the current process's resources. */
@@ -136,37 +166,43 @@ process_exit (void)
   struct thread *cur = thread_current ();
   uint32_t *pd;
 
-  // decrement alive counter
-  sema_down(&cur->parent_relation->child_exiting);
-  cur->parent_relation->alive_count--;
-  sema_up(&cur->parent_relation->child_exiting);
+  // main thread does not have a parent_relation
+  if(cur->tid != 0){
+    // decrement alive counter
+    sema_down(&cur->parent_relation->child_exiting);
+    cur->parent_relation->alive_count--;
+    sema_up(&cur->parent_relation->child_exiting);
 
+    if(cur->parent_relation->alive_count == 0){
+      // free child stuff in parent
+      list_remove(&cur->parent_relation->elem);
+      free(cur->parent_relation);
+   }
+
+
+    // remove child stuff in parent
+    struct list *child_list = &cur->childs;
+    struct list_elem *node = list_begin(child_list);
+    struct list_elem *end = list_end(child_list);
+    
+    struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
+    while(node != end){
+      node = node->next;
+      child_relation = list_entry (node, struct parent_child, elem);
+
+      if(child_relation->alive_count == 0){
+        list_remove(node);
+        free(child_relation);
+      }
+    }
+  }
+  
   // free most of the stuff
   while(!list_empty(&cur->opened_file_list)){
     free(list_pop_front(&cur->opened_file_list));
   }
+ 
 
-  if(cur->parent_relation->alive_count == 0){
-    // free child stuff in parent
-    list_remove(&cur->parent_relation->elem);
-    free(cur->parent_relation);
-  }
-
-  // remove child stuff in parent
-  struct list *file_list = &cur->childs;
-  struct list_elem *node = list_begin(file_list);
-  struct list_elem *end = list_end(file_list);
-  
-  struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
-  while(node != end){
-    node = node->next;
-    child_relation = list_entry (node, struct parent_child, elem);
-
-    if(child_relation->alive_count == 0){
-      list_remove(node);
-      free(child_relation);
-    }
-  }
 
   /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */
@@ -299,7 +335,7 @@ load (const char *file_name, void (**eip) (void), void **esp)
    /* Uncomment the following line to print some debug
      information. This will be useful when you debug the program
      stack.*/
-#define STACK_DEBUG
+//#define STACK_DEBUG
 
 #ifdef STACK_DEBUG
   printf("*esp is %p\nstack contents:\n", *esp);
@@ -571,7 +607,6 @@ setup_stack (void **esp, char* cmd_line)
       if (success){
 
         *esp = PHYS_BASE;
-        printf("cmd_line in setup_stack %s, physbase: %p\n", cmd_line, *esp);
 
         int argc = 1;
 
@@ -580,7 +615,6 @@ setup_stack (void **esp, char* cmd_line)
         struct list arguments;
         list_init(&arguments);
         for (token = strtok_r (cmd_line, " ", &save_ptr); token != NULL; token = strtok_r (NULL, " ", &save_ptr)) {
-          printf("token: %s\n", token);
           struct string_elem *str = (struct string_elem *) malloc(sizeof(struct string_elem));
           str->string = token;
           list_push_back(&arguments, &str->elem);
@@ -589,8 +623,6 @@ setup_stack (void **esp, char* cmd_line)
         // is inverted
         char **argv[32];
         argv[0] = NULL;
-
-        printf("inserting tokens\n");
         
         struct list_elem *node = list_begin(&arguments);
         struct list_elem *end = list_end(&arguments);
@@ -602,14 +634,11 @@ setup_stack (void **esp, char* cmd_line)
           *esp -= strlen(argument->string) + 1;
           argv[argc] = *esp;
           argc++;
-          printf("inserting %s at %p\n", argument->string, *esp);
           memcpy(*esp, argument->string, strlen(argument->string));
         }
 
         while((int) *esp % 4 != 0){
-          printf("word aligning, esp: %p \n", *esp);
           *esp-= sizeof(void);
-          printf("111111 word aligning, esp: %p \n", *esp);
           **(uint8_t**) esp = 0;
         }
 
@@ -628,9 +657,6 @@ setup_stack (void **esp, char* cmd_line)
         **(int **) esp = argc;
 
         *esp -= sizeof(void (*)());
-
-
-        printf("finished with esp: %p\n", *esp);
 
 
       }else{

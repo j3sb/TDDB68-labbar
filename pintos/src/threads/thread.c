@@ -95,8 +95,8 @@ thread_init (void)
   initial_thread->tid = allocate_tid ();
 
   #ifdef USERPROG
-  printf("init semaphore in thread init\n");
   sema_init (&initial_thread->child_starting, 1);
+  sema_init (&initial_thread->parent_waiting, 1);
   list_init(&initial_thread->childs);
   // init list of files
   list_init (&initial_thread->opened_file_list);
@@ -193,13 +193,15 @@ thread_create (const char *name, int priority,
   list_init(&t->childs);
   // init semaphores
   sema_init (&t->child_starting, 1);
+  sema_init (&t->parent_waiting, 1);
 
 
   struct thread *current = thread_current();
   
-  struct parent_child *this_new_child = (struct child *) malloc(sizeof(struct parent_child));
+  struct parent_child *this_new_child = (struct parent_child *) malloc(sizeof(struct parent_child));
   this_new_child->exit_status = NULL;
   this_new_child->alive_count = 2;
+  this_new_child->child_tid = tid;
   sema_init (&this_new_child->child_exiting, 1);
 
   // add relation to parent
