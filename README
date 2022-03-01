@@ -31,7 +31,7 @@ Lab2:
     1. busy waiting is when you repeatedly check a statement to see if it is true and can continue the programs. you should avoid it because other processes are not running in the meanwhile.
     2. Yield is like sleep but for an unspecified amount of time. They both put thread "to sleep" and the processor will run another process in the meanwhile.
     3. Semaphores can be shared between more than one thread where as locks cannot. Locks uses acquire and release while semaphores uses wait and signal. Deadlock is when multiple processes wait for eachother to release their locks in order continue locking, even though this will not happen without intervention. 
-
+ 
 Lab3:
     1. To track the childrens we will have a linked list of pointers to their threads and a pointer to the parent's thread if any and a parent_child stucture.
     2. exit status and alive counter and a semaphore for exiting childs.
@@ -45,4 +45,4 @@ Lab3:
 
 Lab4:
     1. argc is the number of arguments and argv is the array of strings which contains the arguments.
-    2.
+    2. in the beginning of the stack
