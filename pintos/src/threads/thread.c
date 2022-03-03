@@ -95,8 +95,9 @@ thread_init (void)
   initial_thread->tid = allocate_tid ();
 
   #ifdef USERPROG
-  sema_init (&initial_thread->child_starting, 1);
-  sema_init (&initial_thread->parent_waiting, 1);
+  // printf("init thead has tid: %d, name: %s\n", initial_thread->tid, initial_thread->name);
+  sema_init (&initial_thread->child_starting, 0);
+  sema_init (&initial_thread->parent_waiting, 0);
   list_init(&initial_thread->childs);
   // init list of files
   list_init (&initial_thread->opened_file_list);
@@ -187,13 +188,14 @@ thread_create (const char *name, int priority,
   tid = t->tid = allocate_tid ();
 
   #ifdef USERPROG
+  // printf("creating thread tid: %d, name: %s\n", tid, name);
   // init list of files
   list_init (&t->opened_file_list);
   // init list of childs-parent relations
   list_init(&t->childs);
   // init semaphores
-  sema_init (&t->child_starting, 1);
-  sema_init (&t->parent_waiting, 1);
+  sema_init (&t->child_starting, 0);
+  sema_init (&t->parent_waiting, 0);
 
 
   struct thread *current = thread_current();
@@ -209,11 +211,6 @@ thread_create (const char *name, int priority,
 
   t->parent = current;
   t->parent_relation = this_new_child;
-
-  // printf("afdlkj\n");
-  // block parent
-  // thread_block();
-  // printf("bblblbl\n");
   #endif
 
   /* Stack frame for kernel_thread(). */
@@ -232,10 +229,6 @@ thread_create (const char *name, int priority,
 
   /* Add to run queue. */
   thread_unblock (t);
-
-  // #ifdef USERPROG
-  // thread_unblock(current);
-  // #endif
 
   return tid;
 }
@@ -501,8 +494,10 @@ alloc_frame (struct thread *t, size_t size)
 static struct thread *
 next_thread_to_run (void) 
 {
-  if (list_empty (&ready_list))
+  if (list_empty (&ready_list)){
+    // printf("no ready threads\n");
     return idle_thread;
+  }
   else
     return list_entry (list_pop_front (&ready_list), struct thread, elem);
 }

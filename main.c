@@ -67,6 +67,14 @@ void list (struct list *student_list) {
         printf("%s\n", stud->name);
         node = list_next(&stud->elem);
     }
+
+
+    for (struct list_elem *node = list_begin (student_list); node != list_end (student_list); node = list_next (node))
+    {
+        stud = list_entry (node, struct student, elem);
+
+        printf("new: %s\n", stud->name);
+    }
 }
 
 void quit (struct list *student_list) {

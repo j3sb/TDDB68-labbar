@@ -10,12 +10,14 @@ int
 main (int argc, char *argv[])
 {
 
-  for(int i=0;i<argc;i++)
+  	for(int i=0;i<argc;i++)
 	{
 	  printf("Parameter: %d: %s \n",i,argv[i]);
 	}
 
-  return EXIT_SUCCESS;
+	printf("returning EXIT_SUCCESS\n");
+
+  	return EXIT_SUCCESS;
 }
 
 

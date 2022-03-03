@@ -99,6 +99,7 @@ struct thread
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
+    // list of file_desc
     struct list opened_file_list;
 
     struct semaphore child_starting;
@@ -124,6 +125,12 @@ struct parent_child {
    tid_t child_tid;
    struct list_elem elem;
    struct semaphore child_exiting;
+};
+
+struct file_desc{
+  struct file * fp;
+  int fd;
+  struct list_elem elem;
 };
 #endif
 

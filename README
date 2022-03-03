@@ -44,5 +44,8 @@ Lab3:
         init_thread, thread_create()
 
 Lab4:
-    1. argc is the number of arguments and argv is the array of strings which contains the arguments.
+    1. argc is the number of arguments and argv is the array of pointers to strings which contains the arguments.
     2. in the beginning of the stack
+
+Lab5:
+    1. 

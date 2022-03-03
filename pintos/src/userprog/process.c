@@ -54,19 +54,26 @@ process_execute (const char *file_name)
   // printf("copying name, fn_name: %s", fn_copy);
   strlcpy(exec_name, fn_copy, exec_name_length);
   // printf(" - done, exec_name: %s\n", exec_name);
+  // printf("mallocating\n");
   struct process_starter *start = (struct process_starter*) malloc(sizeof(struct process_starter));
   start->fn_name = fn_copy;
   start->parent = thread_current();
 
-  sema_down(&start->parent->child_starting);
+  // printf("sema_down1 tid: %d, child_starting\n", start->parent->tid);
+  // sema_down(&start->parent->child_starting);
 
+
+  // printf("calling thread_create in process_execute\n");
   /* Create a new thread to execute FILE_NAME. */
   tid = thread_create (exec_name, PRI_DEFAULT, start_process, start);
   if (tid == TID_ERROR)
     palloc_free_page (fn_copy); 
 
+  // printf("sema_down2 tid: %d, child_starting\n", start->parent->tid);
   sema_down(&start->parent->child_starting);
-  sema_up(&start->parent->child_starting);
+  // printf("continuing here, tid: %d\n", start->parent->tid);
+  // printf("sema_up1 tid: %d, child_starting\n", start->parent->tid);
+  // sema_up(&start->parent->child_starting);
 
   if(!start->success){
     free(start);
@@ -84,6 +91,8 @@ start_process (void *start)
 {
   struct process_starter *starter = start;
 
+  // printf("start_process some\n");
+
   char *file_name = starter->fn_name;
   struct intr_frame if_;
   bool success;
@@ -93,6 +102,7 @@ start_process (void *start)
   if_.gs = if_.fs = if_.es = if_.ds = if_.ss = SEL_UDSEG;
   if_.cs = SEL_UCSEG;
   if_.eflags = FLAG_IF | FLAG_MBS;
+  // printf("loading %s\n", file_name);
   success = load (file_name, &if_.eip, &if_.esp);
 
   starter->success = success;
@@ -105,6 +115,7 @@ start_process (void *start)
     thread_exit ();
   }
 
+  // printf("sema_up2 tid: %d, name: %s, child_starting\n", starter->parent->tid, starter->parent->name);
   sema_up(&starter->parent->child_starting);
 
 
@@ -131,19 +142,20 @@ start_process (void *start)
 int
 process_wait (tid_t child_tid) 
 {
+  // printf("waiting, tid: %d\n", child_tid);
   struct thread* cur = thread_current();
 
   cur->waiting_tid = child_tid;
 
-  struct parent_child *that_child;
+  struct parent_child *that_child = NULL;
 
-  struct list *child_list = &cur->childs;
-  struct list_elem *node = list_begin(child_list);
-  struct list_elem *end = list_end(child_list);
+  struct list *list = &cur->childs;
+  struct list_elem *node;
   
-  struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
-  while(node != end){
-    node = node->next;
+  struct parent_child *child_relation;
+
+  for (struct list_elem *node = list_begin (list); node != list_end (list); node = list_next (node))
+  {
     child_relation = list_entry (node, struct parent_child, elem);
 
     if(child_relation->child_tid == child_tid){
@@ -151,11 +163,20 @@ process_wait (tid_t child_tid)
     }
   }
 
+  if(!that_child){
+    return -1;
+  }
+
   if(that_child->alive_count != 1){
+    // printf("sema cuz not dead\n");
     sema_down(&cur->parent_waiting);
   }
 
-  cur->tid = NULL;
+  list_remove(&that_child->elem);
+
+  cur->waiting_tid = NULL;
+
+  // printf("finished waiting\n");
   return that_child->exit_status;
 }
 
@@ -166,13 +187,24 @@ process_exit (void)
   struct thread *cur = thread_current ();
   uint32_t *pd;
 
+  // #define THREAD_MAGIC 0xcd6abf4b
+  #ifdef THREAD_MAGIC
+  printf("exiting tid: %d, name: %s, magic: %d, should be: %d\n", cur->tid, cur->name, cur->magic, THREAD_MAGIC);
+  #endif
+
   // main thread does not have a parent_relation
-  if(cur->tid != 0){
+  if(cur->tid != 1 && cur->tid != 0){
+    #ifdef THREAD_MAGIC
+    printf("decrementing\n");
+    #endif
     // decrement alive counter
     sema_down(&cur->parent_relation->child_exiting);
     cur->parent_relation->alive_count--;
     sema_up(&cur->parent_relation->child_exiting);
 
+    #ifdef THREAD_MAGIC
+    printf("child stuff\n");
+    #endif
     if(cur->parent_relation->alive_count == 0){
       // free child stuff in parent
       list_remove(&cur->parent_relation->elem);
@@ -180,27 +212,34 @@ process_exit (void)
    }
 
 
+    #ifdef THREAD_MAGIC
+    printf("parent stuff\n");
+    #endif
     // remove child stuff in parent
-    struct list *child_list = &cur->childs;
-    struct list_elem *node = list_begin(child_list);
-    struct list_elem *end = list_end(child_list);
-    
-    struct parent_child *child_relation = list_entry (node, struct parent_child, elem);
-    while(node != end){
-      node = node->next;
+    struct list *list = &cur->childs;
+    struct parent_child *child_relation;
+
+    for (struct list_elem *node = list_begin (list); node != list_end (list); node = list_next (node))
+    {
       child_relation = list_entry (node, struct parent_child, elem);
 
       if(child_relation->alive_count == 0){
-        list_remove(node);
-        free(child_relation);
-      }
+          list_remove(node);
+          free(child_relation);
+        }
     }
   }
-  
+  #ifdef THREAD_MAGIC
+  printf("files stuff\n");
+  #endif
   // free most of the stuff
   while(!list_empty(&cur->opened_file_list)){
-    free(list_pop_front(&cur->opened_file_list));
+    free(list_entry (list_pop_front(&cur->opened_file_list), struct file_desc, elem));
   }
+
+  #ifdef THREAD_MAGIC
+  printf("done file stuff\n");
+  #endif
  
 
 
@@ -220,6 +259,9 @@ process_exit (void)
       pagedir_activate (NULL);
       pagedir_destroy (pd);
     }
+  #ifdef THREAD_MAGIC
+  printf("exited tid: %d\n", cur->tid);
+  #endif
 }
 
 /* Sets up the CPU for running user code in the current
