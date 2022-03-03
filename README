@@ -47,5 +47,12 @@ Lab4:
     1. argc is the number of arguments and argv is the array of pointers to strings which contains the arguments.
     2. in the beginning of the stack
 
-Lab5:
-    1. 
+Lab6:
+    1. It leads to bad performance
+    2. The readers/writers problem is a concurrency problem where multiple threads try to access one file. If not handled well it can lead to data corruption. There exists the following variations: (pseudo code exists on wikipedia)
+        a. First reader-writer problem
+        b. Second reader-writer problem
+        c. Third reader-writer problem
+    3. If 2 writers write at the same time, the data might not be written in the right order/place, thus corrupting the file.
+    4. An inode describes where the file is in the file system. The file object contains data about where you are in the file and if you can write to it.
+    5. student.txt will be deleted once A closes a contained "BBB" before the deletion.
