@@ -7,4 +7,4 @@ pintos --qemu -v -p random -a random --  -q
 pintos --qemu -v -p ../../examples/pfs -a pfs --  -q
 pintos --qemu -v -p ../../examples/pfs_writer -a pfs_writer --  -q
 pintos --qemu -v -p ../../examples/pfs_reader -a pfs_reader --  -q
-pintos --qemu -v -- run pfs
+pintos --qemu -v -- -q run pfs

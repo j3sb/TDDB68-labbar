@@ -56,3 +56,21 @@ Lab6:
     3. If 2 writers write at the same time, the data might not be written in the right order/place, thus corrupting the file.
     4. An inode describes where the file is in the file system. The file object contains data about where you are in the file and if you can write to it.
     5. student.txt will be deleted once A closes a contained "BBB" before the deletion.
+    6. filesys_open takes a string as input and uses file_open with the right inode to return the file.
+    7. filesys_remove: inode_open, inode_remove, inode_close, inode_write_at
+    filesys_open: inode_open, inode_read_at, inode_close
+    file_close: inode_allow_write, inode_close
+    file_read: inode_read_at
+    file_write: inode_write_at
+    8. You first remove its file name from the directory. The content is deleted when the file is closed by the last caller.
+    9. It marks the file deletion for when everybody has closed.
+    10. file_tell
+    11. no
+    12. free_map_allocate: inode_create
+    free_map_release: inode_close
+    13. Inodes because there is at most one per file.
+    14. in load in process.c is filesys_open called. yes.
+
+    Demonstration questions:
+        1. Our implementation prevents a race condition between a file being deleted and it being opened by using a lock that prevent both functions to be executed at the same time.
+        2. To prevent any race condition when incrementing/decrementing inode->deny_write_cnt we use a lock (inode->deny_lock) that we use to lock it each time we modify its value

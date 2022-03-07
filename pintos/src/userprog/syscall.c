@@ -54,6 +54,7 @@ syscall_handler(struct intr_frame *f)
   {
     case SYS_WRITE:
     {
+      // printf("writing\n");
       check_pointer(f->esp+4);
       int fd = * (int *) (f->esp+4);
 
@@ -64,40 +65,48 @@ syscall_handler(struct intr_frame *f)
       unsigned size = * (unsigned *) (f->esp+12);
 
       f->eax = write(fd, buf, size);
+      // printf("writing end\n");
       break;
     }
 
     case SYS_CREATE:
     {
+      // printf("creating\n");
       check_pointer(f->esp+4);
       char* file_name = * (char **) (f->esp+4);
       check_pointer(f->esp+8);
       unsigned size = * (unsigned *) (f->esp+8);
 
       f->eax = create(file_name, size);
+      // printf("creating end\n");
       break;
     }
 
     case SYS_OPEN:
     {
+      // printf("opening\n");
       check_pointer(f->esp+4);
       char* file_name = * (char **) (f->esp+4);
       
       f->eax = open(file_name);
+      // printf("opening end\n");
       break;
     }
 
     case SYS_CLOSE:
     {
+      // printf("closing\n");
       check_pointer(f->esp+4);
       int fd = * (int *) (f->esp + 4);
 
       close(fd);
+      // printf("closing end\n");
       break;
     }
 
     case SYS_READ:
     {
+      // printf("reading\n");
       check_pointer(f->esp+4);
       int fd = * (int *) (f->esp + 4);
       check_pointer(f->esp+8);
@@ -106,6 +115,7 @@ syscall_handler(struct intr_frame *f)
       unsigned size = * (unsigned *) (f->esp+12);
 
       f->eax = read(fd, buffer, size);
+      // printf("reading end, read %d bytes\n", f->eax);
       break;
     }
 
@@ -133,6 +143,46 @@ syscall_handler(struct intr_frame *f)
       tid_t pid = * (tid_t *) (f->esp + 4);
 
       f->eax = wait(pid);
+      break;
+    }
+
+    case SYS_REMOVE:
+    {
+      // printf("removing\n");
+      check_pointer(f->esp+4);
+      char* file_name = * (char **) (f->esp+4);
+
+      f->eax = remove(file_name);
+      // printf("removing end\n");
+      break;
+    }
+
+    case SYS_SEEK:
+    {
+      check_pointer(f->esp+4);
+      int fd = * (int *) (f->esp + 4);
+      check_pointer(f->esp+8);
+      unsigned pos = * (unsigned *) (f->esp+8);
+
+      seek(fd, pos);
+      break;
+    }
+
+    case SYS_TELL:
+    {
+      check_pointer(f->esp+4);
+      int fd = * (int *) (f->esp + 4);
+
+      f->eax = tell(fd);
+      break;
+    }
+
+    case SYS_FILESIZE:
+    {
+      check_pointer(f->esp+4);
+      int fd = * (int *) (f->esp + 4);
+
+      f->eax = filesize(fd);
       break;
     }
 
@@ -316,4 +366,34 @@ void exit(int status){
   printf("%s: exit(%d)\n", cur->name, status);
 
   thread_exit();
+}
+
+void seek(int fd, unsigned position){
+  struct file_desc *descriptor = get_file_desc(fd);
+  if(descriptor == NULL)
+    return;
+
+  file_seek(descriptor->fp, position);
+}
+
+unsigned tell(int fd){
+  struct file_desc *descriptor = get_file_desc(fd);
+  if(descriptor == NULL)
+    return -1;
+
+  return file_tell(descriptor->fp);
+}
+
+int filesize(int fd){
+  struct file_desc *descriptor = get_file_desc(fd);
+  if(descriptor == NULL)
+    return -1;
+
+  return file_length(descriptor->fp);
+}
+
+bool remove(const char *file_name){
+  check_string(file_name);
+
+  return filesys_remove(file_name);
 }

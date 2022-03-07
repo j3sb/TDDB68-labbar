@@ -91,7 +91,7 @@ start_process (void *start)
 {
   struct process_starter *starter = start;
 
-  // printf("start_process some\n");
+  // printf("start_process some, tid: %d\n", thread_current()->tid);
 
   char *file_name = starter->fn_name;
   struct intr_frame if_;

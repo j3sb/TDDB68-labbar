@@ -6,6 +6,8 @@
 #include "filesys/filesys.h"
 #include "filesys/free-map.h"
 #include "threads/malloc.h"
+#include "threads/synch.h"
+#include "threads/thread.h"
 
 /* Identifies an inode. */
 #define INODE_MAGIC 0x494e4f44
@@ -37,7 +39,14 @@ struct inode
     bool removed;                       /* True if deleted, false otherwise. */
     int deny_write_cnt;                 /* 0: writes ok, >0: deny writes. */
     struct inode_disk data;             /* Inode content. */
+    int readers;
+    struct lock readers_lock;
+    struct lock writers_lock;
+    struct lock open_lock;
+    struct lock deny_lock;
   };
+
+struct lock open_close_lock;
 
 /* Returns the disk sector that contains byte offset POS within
    INODE.
@@ -62,6 +71,7 @@ void
 inode_init (void) 
 {
   list_init (&open_inodes);
+  lock_init(&open_close_lock);
 }
 
 /* Initializes an inode with LENGTH bytes of data and
@@ -111,6 +121,8 @@ inode_create (disk_sector_t sector, off_t length)
 struct inode *
 inode_open (disk_sector_t sector) 
 {
+  // printf("open start\n");
+  lock_acquire(&open_close_lock);
   struct list_elem *e;
   struct inode *inode;
 
@@ -122,6 +134,9 @@ inode_open (disk_sector_t sector)
       if (inode->sector == sector) 
         {
           inode_reopen (inode);
+          // printf("inode removed: %d\n", inode->removed);
+          lock_release(&open_close_lock);
+          // printf("open end\n");
           return inode; 
         }
     }
@@ -129,7 +144,11 @@ inode_open (disk_sector_t sector)
   /* Allocate memory. */
   inode = malloc (sizeof *inode);
   if (inode == NULL)
+  {
+    lock_release(&open_close_lock);
+    // printf("open failed\n");
     return NULL;
+  }
 
   /* Initialize. */
   list_push_front (&open_inodes, &inode->elem);
@@ -137,7 +156,18 @@ inode_open (disk_sector_t sector)
   inode->open_cnt = 1;
   inode->deny_write_cnt = 0;
   inode->removed = false;
+  
+  inode->readers = 0;
+
+  lock_init(&inode->readers_lock);
+  lock_init(&inode->writers_lock);
+  lock_init(&inode->deny_lock);
+  lock_init(&inode->open_lock);
+
   disk_read (filesys_disk, inode->sector, &inode->data);
+  
+  lock_release(&open_close_lock);
+  // printf("open created\n");
   return inode;
 }
 
@@ -145,11 +175,15 @@ inode_open (disk_sector_t sector)
 struct inode *
 inode_reopen (struct inode *inode)
 {
+  // printf("reopen start\n");
   if (inode != NULL) 
     {
+      lock_acquire(&inode->open_lock);
       ASSERT(inode->open_cnt != 0);
       inode->open_cnt++;
+      lock_release(&inode->open_lock);
     }
+  // printf("reopen end\n");
   return inode;
 }
 
@@ -166,9 +200,16 @@ inode_get_inumber (const struct inode *inode)
 void
 inode_close (struct inode *inode) 
 {
+  // printf("close start, tid: %d\n", thread_current()->tid);
+  lock_acquire(&open_close_lock);
+
   /* Ignore null pointer. */
   if (inode == NULL)
+  {
+    lock_release(&open_close_lock);
+    // printf("close fail\n");
     return;
+  }
 
   /* Release resources if this was the last opener. */
   if (--inode->open_cnt == 0)
@@ -186,6 +227,8 @@ inode_close (struct inode *inode)
 
       free (inode); 
     }
+  lock_release(&open_close_lock);
+  // printf("close end\n");
 }
 
 /* Marks INODE to be deleted when it is closed by the last caller who
@@ -206,6 +249,15 @@ inode_read_at (struct inode *inode, void *buffer_, off_t size, off_t offset)
   uint8_t *buffer = buffer_;
   off_t bytes_read = 0;
   uint8_t *bounce = NULL;
+
+  // printf("read start, offset: %d\n", offset);
+  lock_acquire(&inode->readers_lock);
+  inode->readers++;
+  if(inode->readers == 1){
+    // printf("locking writers\n");
+    lock_acquire(&inode->writers_lock);
+  }
+  lock_release(&inode->readers_lock);
 
   while (size > 0) 
     {
@@ -249,6 +301,15 @@ inode_read_at (struct inode *inode, void *buffer_, off_t size, off_t offset)
     }
   free (bounce);
 
+  lock_acquire(&inode->readers_lock);
+  inode->readers--;
+  if(inode->readers == 0){
+    lock_release(&inode->writers_lock);
+    // printf("releasing writers\n");
+  }
+  lock_release(&inode->readers_lock);
+
+  // printf("read end\n");
   return bytes_read;
 }
 
@@ -265,8 +326,17 @@ inode_write_at (struct inode *inode, const void *buffer_, off_t size,
   off_t bytes_written = 0;
   uint8_t *bounce = NULL;
 
+  // printf("write start\n");
+  lock_acquire(&inode->writers_lock);
+  // printf("acquired lock\n");
+
   if (inode->deny_write_cnt)
+  {
+    // printf("denying write\n");
+    lock_release(&inode->writers_lock);
+    // printf("write denied\n");
     return 0;
+  }
 
   while (size > 0) 
     {
@@ -317,6 +387,9 @@ inode_write_at (struct inode *inode, const void *buffer_, off_t size,
     }
   free (bounce);
 
+  lock_release(&inode->writers_lock);
+  // printf("write end\n");
+  
   return bytes_written;
 }
 
@@ -325,8 +398,12 @@ inode_write_at (struct inode *inode, const void *buffer_, off_t size,
 void
 inode_deny_write (struct inode *inode) 
 {
+  // printf("deny_write start\n");
+  lock_acquire(&inode->deny_lock);
   inode->deny_write_cnt++;
   ASSERT (inode->deny_write_cnt <= inode->open_cnt);
+  lock_release(&inode->deny_lock);
+  // printf("deny_write end\n");
 }
 
 /* Re-enables writes to INODE.
@@ -335,9 +412,13 @@ inode_deny_write (struct inode *inode)
 void
 inode_allow_write (struct inode *inode) 
 {
+  // printf("allow_write start\n");
+  lock_acquire(&inode->deny_lock);
   ASSERT (inode->deny_write_cnt > 0);
   ASSERT (inode->deny_write_cnt <= inode->open_cnt);
   inode->deny_write_cnt--;
+  lock_release(&inode->deny_lock);
+  // printf("allow_write end\n");
 }
 
 /* Returns the length, in bytes, of INODE's data. */

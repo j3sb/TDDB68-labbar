@@ -19,6 +19,11 @@ int read(int fd, void *buffer, unsigned size);
 void exit(int status);
 int wait (tid_t pid);
 tid_t exec (const char *cmd_line);
+bool remove(const char *file_name);
+int filesize(int fd);
+int filesize(int fd);
+unsigned tell(int fd);
+void seek(int fd, unsigned position);
 
 
 #endif /* userprog/syscall.h */
